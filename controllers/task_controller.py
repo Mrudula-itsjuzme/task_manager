@@ -1,4 +1,4 @@
-"""Task business logic — CRUD, filtering, and ordering."""
+"""Task business logic — CRUD, filtering, pagination, and ordering."""
 
 from datetime import datetime, timezone
 
@@ -7,6 +7,9 @@ from extensions import db
 from models.task import Task
 
 ALLOWED_PRIORITIES = {"low", "medium", "high"}
+ALLOWED_SORT_FIELDS = {"due_date", "priority", "created_at", "title"}
+MAX_PER_PAGE = 100
+DEFAULT_PER_PAGE = 20
 
 
 # ── Validation helpers ────────────────────────────────────────────────
@@ -80,6 +83,33 @@ def _get_owned_task(user_id, task_id):
     return task
 
 
+# ── Sorting helper ────────────────────────────────────────────────────
+
+def _build_order_clause(sort_by, sort_order):
+    """Return an SQLAlchemy order_by clause list.
+
+    Falls back to the default multi-column ordering when *sort_by* is
+    ``None`` or not recognised.
+    """
+    if sort_by and sort_by in ALLOWED_SORT_FIELDS:
+        col = getattr(Task, sort_by)
+        direction = col.desc() if sort_order == "desc" else col.asc()
+        return [direction, Task.id.asc()]
+
+    # Default: incomplete first → high→medium→low → earliest due date → id
+    priority_order = db.case(
+        {"high": 0, "medium": 1, "low": 2},
+        value=Task.priority,
+        else_=3,
+    )
+    return [
+        Task.completed.asc(),
+        priority_order,
+        Task.due_date.asc().nullslast(),
+        Task.id.asc(),
+    ]
+
+
 # ── Public API ────────────────────────────────────────────────────────
 
 def create_task(user_id, data):
@@ -92,12 +122,35 @@ def create_task(user_id, data):
     return task.to_dict()
 
 
-def get_user_tasks(user_id, *, search=None, priority=None, status=None):
-    """Return an ordered list of task dicts for *user_id*.
+def get_user_tasks(
+    user_id,
+    *,
+    search=None,
+    priority=None,
+    status=None,
+    page=1,
+    per_page=DEFAULT_PER_PAGE,
+    sort_by=None,
+    sort_order="asc",
+):
+    """Return a paginated, ordered envelope of task dicts for *user_id*.
 
     Supports optional server-side filtering by *search*, *priority*, and
     *status* (``completed`` / ``pending``).
+
+    Returns::
+
+        {
+            "tasks": [...],
+            "page": 1,
+            "per_page": 20,
+            "total": 42,
+        }
     """
+    # Clamp pagination values
+    page = max(1, page)
+    per_page = max(1, min(per_page, MAX_PER_PAGE))
+
     query = Task.query.filter_by(user_id=user_id)
 
     if search:
@@ -114,21 +167,22 @@ def get_user_tasks(user_id, *, search=None, priority=None, status=None):
     elif status == "pending":
         query = query.filter_by(completed=False)
 
-    # DB-level ordering: incomplete first, then high→medium→low, then
-    # earliest due date, finally by id for determinism.
-    priority_order = db.case(
-        {"high": 0, "medium": 1, "low": 2},
-        value=Task.priority,
-        else_=3,
-    )
-    query = query.order_by(
-        Task.completed.asc(),
-        priority_order,
-        Task.due_date.asc().nullslast(),
-        Task.id.asc(),
-    )
+    # Total count before pagination
+    total = query.count()
 
-    return [t.to_dict() for t in query.all()]
+    # Ordering
+    order_clauses = _build_order_clause(sort_by, sort_order)
+    query = query.order_by(*order_clauses)
+
+    # Paginate
+    tasks = query.offset((page - 1) * per_page).limit(per_page).all()
+
+    return {
+        "tasks": [t.to_dict() for t in tasks],
+        "page": page,
+        "per_page": per_page,
+        "total": total,
+    }
 
 
 def update_task(user_id, task_id, data):

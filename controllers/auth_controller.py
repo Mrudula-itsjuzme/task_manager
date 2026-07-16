@@ -2,7 +2,7 @@
 
 import re
 
-from flask_jwt_extended import create_access_token
+from flask_jwt_extended import create_access_token, create_refresh_token
 
 from errors import APIError
 from extensions import db
@@ -58,7 +58,7 @@ def register_user(data):
 
 
 def authenticate_user(data):
-    """Validate credentials and return a JWT access token.
+    """Validate credentials and return JWT access + refresh tokens.
 
     Raises ``APIError`` on invalid input or bad credentials.
     """
@@ -72,8 +72,24 @@ def authenticate_user(data):
     if not user or not user.check_password(password):
         raise APIError("Invalid email or password", 401)
 
-    token = create_access_token(identity=str(user.id))
-    return {"access_token": token, "user": user.to_dict()}
+    identity = str(user.id)
+    access_token = create_access_token(identity=identity)
+    refresh_token = create_refresh_token(identity=identity)
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "user": user.to_dict(),
+    }
+
+
+def refresh_access_token(user_id):
+    """Issue a fresh access token for an already-authenticated user."""
+    user = db.session.get(User, user_id)
+    if not user:
+        raise APIError("User not found", 404)
+    return {
+        "access_token": create_access_token(identity=str(user.id)),
+    }
 
 
 def get_current_user(user_id):
