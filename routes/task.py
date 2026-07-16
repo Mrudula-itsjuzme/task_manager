@@ -22,6 +22,14 @@ def _current_user_id():
         raise APIError("Invalid token", 401)
 
 
+def _int_param(name, default):
+    """Parse an integer query parameter, returning *default* on failure."""
+    try:
+        return int(request.args.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
 @task_bp.route("/", methods=["POST"])
 @jwt_required()
 def create():
@@ -32,13 +40,17 @@ def create():
 @task_bp.route("/", methods=["GET"])
 @jwt_required()
 def index():
-    tasks = get_user_tasks(
+    result = get_user_tasks(
         _current_user_id(),
         search=request.args.get("search"),
         priority=request.args.get("priority"),
         status=request.args.get("status"),
+        page=_int_param("page", 1),
+        per_page=_int_param("per_page", 20),
+        sort_by=request.args.get("sort_by"),
+        sort_order=request.args.get("sort_order", "asc"),
     )
-    return jsonify(tasks), 200
+    return jsonify(result), 200
 
 
 @task_bp.route("/<int:id>", methods=["PUT", "PATCH"])

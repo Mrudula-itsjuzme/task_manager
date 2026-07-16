@@ -1,809 +1,1195 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <title>Task Manager Pro</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Use Tailwind CSS via CDN for rapid premium styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            bg: '#0f172a', /* slate-900 */
+                            card: '#1e293b', /* slate-800 */
+                            border: '#334155', /* slate-700 */
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
-        :root {
-            --page-bg: #f4f7fb;
-            --ink: #172033;
-            --muted: #667085;
-            --border: #e4e9f1;
-        }
         body {
-            color: var(--ink);
-            background: var(--page-bg) !important;
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
         }
-        .app-header {
-            max-width: 760px;
-            margin: 0 auto 2.5rem;
+        h1, h2, h3, .font-display {
+            font-family: 'Space Grotesk', sans-serif;
         }
-        .card {
-            border: 1px solid var(--border);
-            border-radius: 1rem;
+        /* Glassmorphism effects */
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
         }
-        .card-header {
-            border-radius: 1rem 1rem 0 0 !important;
+        /* Custom scrollbar for dark mode */
+        ::-webkit-scrollbar {
+            width: 8px;
         }
-        .form-control, .form-select {
-            border-color: var(--border);
-            min-height: 42px;
+        ::-webkit-scrollbar-track {
+            background: #0f172a; 
         }
+        ::-webkit-scrollbar-thumb {
+            background: #334155; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569; 
+        }
+        
+        /* Smooth transitions */
         .task-item {
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            transition: all 0.2s ease-in-out;
         }
         .task-item:hover {
             transform: translateY(-2px);
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+            border-color: rgba(255,255,255,0.2);
         }
-        .completed {
-            text-decoration: line-through;
+        
+        /* Checkbox animation */
+        .checkbox-custom {
+            appearance: none;
+            background-color: transparent;
+            margin: 0;
+            font: inherit;
+            color: currentColor;
+            width: 1.25em;
+            height: 1.25em;
+            border: 2px solid #64748b;
+            border-radius: 0.25em;
+            display: grid;
+            place-content: center;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .checkbox-custom::before {
+            content: "";
+            width: 0.65em;
+            height: 0.65em;
+            transform: scale(0);
+            transition: 120ms transform ease-in-out;
+            box-shadow: inset 1em 1em white;
+            background-color: white;
+            transform-origin: center;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+        .checkbox-custom:checked {
+            background-color: #10b981;
+            border-color: #10b981;
+        }
+        .checkbox-custom:checked::before {
+            transform: scale(1);
+        }
+        
+        /* Priority indicator glow */
+        .priority-indicator {
+            box-shadow: 0 0 10px currentColor;
+        }
+        
+        /* Input styling overrides */
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
             opacity: 0.7;
+            cursor: pointer;
         }
-        .priority-high {
-            border-left: 5px solid #dc3545;
+        
+        /* Toast notification */
+        #toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
         }
-        .priority-medium {
-            border-left: 5px solid #ffc107;
+        .toast {
+            transform: translateX(120%);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
-        .priority-low {
-            border-left: 5px solid #0dcaf0;
-        }
-        .task-actions {
-            opacity: 0.65;
-            transition: opacity 0.2s ease;
-        }
-        .task-item:hover .task-actions,
-        .task-actions:focus-within {
-            opacity: 1;
-        }
-        .due-date-warning {
-            color: #dc3545;
-            font-weight: bold;
-        }
-        @media (max-width: 767.98px) {
-            .container { padding-top: 2rem !important; }
-            .task-actions { opacity: 1; }
-            #task-list .task-item { align-items: flex-start !important; }
-            .input-group { width: 100% !important; margin-top: 0.75rem; }
+        .toast.show {
+            transform: translateX(0);
         }
     </style>
 </head>
-<body class="bg-light">
-<div class="container py-5">
-    <header class="app-header text-center">
-        <h1 class="mb-2">Task Manager Pro</h1>
-        <p class="text-muted mb-0">Plan clearly, focus on what matters, and keep progress visible.</p>
-    </header>
-    
-    <!-- Authentication Section -->
-    <div id="auth-section">
-        <div class="row justify-content-center">
-            <div class="col-md-6">
-                <div class="card mb-4 shadow-sm">
-                    <div class="card-header bg-primary text-white d-flex align-items-center">
-                        <i class="fas fa-user-plus me-2"></i> Register
-                    </div>
-                    <div class="card-body">
-                        <form id="register-form">
-                            <label class="visually-hidden" for="reg-email">Email</label>
-                            <input id="reg-email" class="form-control mb-2" type="email" placeholder="Email" autocomplete="email" required>
-                            <label class="visually-hidden" for="reg-password">Password</label>
-                            <input id="reg-password" class="form-control mb-2" type="password" placeholder="Password (8+ characters)" autocomplete="new-password" minlength="8" required>
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-sign-in-alt me-2"></i> Register
-                            </button>
-                            <div id="reg-message" class="mt-2"></div>
-                        </form>
-                    </div>
-                </div>
-                <div class="card shadow-sm">
-                    <div class="card-header bg-success text-white d-flex align-items-center">
-                        <i class="fas fa-sign-in-alt me-2"></i> Login
-                    </div>
-                    <div class="card-body">
-                        <form id="login-form">
-                            <label class="visually-hidden" for="login-email">Email</label>
-                            <input id="login-email" class="form-control mb-2" type="email" placeholder="Email" autocomplete="email" required>
-                            <label class="visually-hidden" for="login-password">Password</label>
-                            <input id="login-password" class="form-control mb-2" type="password" placeholder="Password" autocomplete="current-password" required>
-                            <div class="form-check mb-3">
-                                <input class="form-check-input" type="checkbox" id="remember-me">
-                                <label class="form-check-label" for="remember-me">Remember me</label>
-                            </div>
-                            <button type="submit" class="btn btn-success">
-                                <i class="fas fa-sign-in-alt me-2"></i> Login
-                            </button>
-                            <div id="login-message" class="mt-2"></div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
+<body class="min-h-screen antialiased flex flex-col relative pb-10 text-slate-200">
+    <!-- Background accents -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute -top-[20%] -left-[10%] w-[50%] h-[50%] rounded-full bg-indigo-900/20 blur-[120px]"></div>
+        <div class="absolute top-[40%] -right-[10%] w-[40%] h-[60%] rounded-full bg-cyan-900/10 blur-[100px]"></div>
     </div>
-    
-    <!-- Tasks Section -->
-    <div id="tasks-section" style="display: none;">
-        <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-4">
-            <div>
-                <h3>Welcome, <span id="user-email"></span></h3>
-                <p id="task-stats" class="text-muted">Loading tasks...</p>
-            </div>
-            <div>
-                <button id="refresh-btn" class="btn btn-info me-2">
-                    <i class="fas fa-sync-alt"></i> Refresh
-                </button>
-                <button id="logout-btn" class="btn btn-outline-secondary">
-                    <i class="fas fa-sign-out-alt"></i> Logout
-                </button>
-            </div>
-        </div>
+
+    <!-- Main Container -->
+    <div class="container mx-auto px-4 max-w-5xl z-10 pt-12">
         
-        <div class="row mb-4">
-            <div class="col-md-4 mb-3">
-                <div class="card h-100 shadow-sm">
-                    <div class="card-header bg-warning d-flex align-items-center">
-                        <i class="fas fa-plus-circle me-2"></i> Add New Task
-                    </div>
-                    <div class="card-body">
-                        <form id="task-form">
-                            <input id="task-title" class="form-control mb-2" type="text" placeholder="Title" required>
-                            <textarea id="task-desc" class="form-control mb-2" placeholder="Description" rows="2"></textarea>
-                            <div class="row mb-2">
-                                <div class="col">
-                                    <select id="task-priority" class="form-select">
-                                        <option value="low">Low Priority</option>
-                                        <option value="medium" selected>Medium Priority</option>
-                                        <option value="high">High Priority</option>
-                                    </select>
-                                </div>
-                                <div class="col">
-                                    <input id="task-due-date" class="form-control" type="date">
-                                </div>
-                            </div>
-                            <button type="submit" class="btn btn-warning w-100">
-                                <i class="fas fa-plus"></i> Add Task
-                            </button>
-                            <div id="task-message" class="mt-2"></div>
-                        </form>
-                    </div>
-                </div>
+        <header class="text-center mb-12">
+            <h1 class="text-5xl font-bold font-display bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-cyan-400 mb-3 drop-shadow-sm">
+                Task Manager Pro
+            </h1>
+            <p class="text-slate-400 text-lg">Focus on what matters, with style.</p>
+        </header>
+
+        <!-- AUTH SECTION -->
+        <div id="auth-section" class="max-w-md mx-auto relative">
+            
+            <!-- Auth Tabs -->
+            <div class="flex mb-6 glass-card rounded-lg p-1">
+                <button id="tab-login" class="flex-1 py-2 text-center rounded-md text-sm font-medium transition-colors bg-indigo-500/20 text-indigo-300 shadow-sm">Login</button>
+                <button id="tab-register" class="flex-1 py-2 text-center rounded-md text-sm font-medium transition-colors text-slate-400 hover:text-slate-200">Register</button>
             </div>
             
-            <div class="col-md-8">
-                <div class="card shadow-sm">
-                    <div class="card-header bg-info d-flex justify-content-between align-items-center">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center">
-                            <i class="fas fa-tasks me-2"></i> Task List
-                        </div>
-                        <div class="input-group" style="width: 250px;">
-                            <label class="visually-hidden" for="task-search">Search tasks</label>
-                            <input id="task-search" class="form-control" placeholder="Search tasks..." type="search">
-                            <button id="search-btn" class="btn btn-outline-dark" type="button" aria-label="Search tasks">
-                                <i class="fas fa-search"></i>
-                            </button>
+            <!-- Login Form -->
+            <div id="login-view" class="glass-card p-8 rounded-2xl shadow-xl border border-slate-700/50">
+                <h2 class="text-2xl font-display font-semibold mb-6">Welcome Back</h2>
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Email</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-envelope text-slate-500"></i>
+                            </div>
+                            <input id="login-email" type="email" required autocomplete="email"
+                                class="w-full bg-slate-800/50 border border-slate-600 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
                         </div>
                     </div>
-                    <div class="card-body">
-                        <div class="mb-3">
-                            <select id="filter-priority" class="form-select form-select-sm d-inline-block me-2" style="width: auto;">
-                                <option value="all">All Priorities</option>
-                                <option value="high">High Priority</option>
-                                <option value="medium">Medium Priority</option>
-                                <option value="low">Low Priority</option>
-                            </select>
-                            <select id="filter-status" class="form-select form-select-sm d-inline-block" style="width: auto;">
-                                <option value="all">All Status</option>
-                                <option value="completed">Completed</option>
-                                <option value="pending">Pending</option>
-                            </select>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Password</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-lock text-slate-500"></i>
+                            </div>
+                            <input id="login-password" type="password" required autocomplete="current-password"
+                                class="w-full bg-slate-800/50 border border-slate-600 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
                         </div>
-                        <div id="task-container">
-                            <ul id="task-list" class="list-group"></ul>
-                            <div id="empty-tasks" class="text-center py-4 d-none">
-                                <i class="fas fa-clipboard-list fa-3x text-muted mb-3"></i>
-                                <p>No tasks found. Add a new task to get started!</p>
+                    </div>
+                    <button type="submit" class="w-full bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white font-semibold py-2.5 rounded-lg shadow-lg shadow-indigo-500/25 transition-all transform hover:-translate-y-0.5 mt-4">
+                        Sign In
+                    </button>
+                </form>
+            </div>
+            
+            <!-- Register Form (Hidden by default) -->
+            <div id="register-view" class="glass-card p-8 rounded-2xl shadow-xl border border-slate-700/50 hidden">
+                <h2 class="text-2xl font-display font-semibold mb-6">Create Account</h2>
+                <form id="register-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Email</label>
+                        <input id="reg-email" type="email" required autocomplete="email"
+                            class="w-full bg-slate-800/50 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Password (Min 8 chars, 1 uppercase, 1 digit)</label>
+                        <input id="reg-password" type="password" required autocomplete="new-password" minlength="8"
+                            class="w-full bg-slate-800/50 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
+                    </div>
+                    <button type="submit" class="w-full bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-white font-semibold py-2.5 rounded-lg shadow-lg shadow-cyan-500/25 transition-all transform hover:-translate-y-0.5 mt-4">
+                        Register
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- TASKS SECTION (Hidden initially) -->
+        <div id="tasks-section" class="hidden">
+            
+            <!-- Header bar -->
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 glass-card p-4 rounded-xl">
+                <div class="flex items-center gap-4">
+                    <div class="h-10 w-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold shadow-lg">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-slate-400">Logged in as</p>
+                        <p id="user-email" class="font-medium text-slate-200">user@example.com</p>
+                    </div>
+                </div>
+                
+                <div class="flex gap-3 w-full md:w-auto">
+                    <button id="btn-new-task" class="flex-1 md:flex-none bg-indigo-500 hover:bg-indigo-400 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2">
+                        <i class="fas fa-plus"></i> New Task <span class="hidden md:inline opacity-50 ml-1 text-xs border border-white/20 rounded px-1">N</span>
+                    </button>
+                    <button id="logout-btn" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium border border-slate-600 transition-colors">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                
+                <!-- Sidebar (Stats & Filters) -->
+                <div class="lg:col-span-1 space-y-6">
+                    
+                    <!-- Stats Card -->
+                    <div class="glass-card rounded-2xl p-5 border border-slate-700/50 relative overflow-hidden">
+                        <div class="absolute top-0 right-0 p-4 opacity-10">
+                            <i class="fas fa-chart-pie text-6xl text-white"></i>
+                        </div>
+                        <h3 class="font-display font-medium text-slate-300 mb-4">Overview</h3>
+                        
+                        <div class="flex items-center gap-4 mb-4">
+                            <!-- SVG Progress Ring -->
+                            <div class="relative w-16 h-16">
+                                <svg class="w-16 h-16 transform -rotate-90">
+                                    <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" fill="transparent" class="text-slate-700" />
+                                    <circle id="stat-ring" cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" fill="transparent" 
+                                        stroke-dasharray="175" stroke-dashoffset="175" class="text-emerald-500 transition-all duration-1000 ease-out" />
+                                </svg>
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <span id="stat-percent" class="text-xs font-bold text-white">0%</span>
+                                </div>
+                            </div>
+                            <div class="flex-1">
+                                <p class="text-sm text-slate-400">Completion</p>
+                                <p id="stat-completed-text" class="text-lg font-bold text-emerald-400">0 of 0</p>
                             </div>
                         </div>
+                        
+                        <div class="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-slate-700/50">
+                            <div class="bg-slate-800/50 rounded-lg p-2 text-center border border-slate-700">
+                                <span class="block text-xs text-slate-400">Pending</span>
+                                <span id="stat-pending" class="block font-bold text-slate-200">0</span>
+                            </div>
+                            <div class="bg-slate-800/50 rounded-lg p-2 text-center border border-slate-700">
+                                <span class="block text-xs text-rose-400/80">High Pri</span>
+                                <span id="stat-high" class="block font-bold text-rose-400">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filter Card -->
+                    <div class="glass-card rounded-2xl p-5 border border-slate-700/50">
+                        <h3 class="font-display font-medium text-slate-300 mb-4 flex justify-between items-center">
+                            Filters
+                            <button id="clear-filters" class="text-xs text-indigo-400 hover:text-indigo-300">Clear</button>
+                        </h3>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-xs font-medium text-slate-400 mb-1 block">Search</label>
+                                <div class="relative">
+                                    <i class="fas fa-search absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+                                    <input id="filter-search" type="text" placeholder="Search tasks..." 
+                                        class="w-full bg-slate-800/80 border border-slate-600 rounded pl-8 pr-3 py-1.5 text-sm text-white focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-slate-400 mb-1 block">Status</label>
+                                <select id="filter-status" class="w-full bg-slate-800/80 border border-slate-600 rounded px-3 py-1.5 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none">
+                                    <option value="">All Statuses</option>
+                                    <option value="pending">Pending</option>
+                                    <option value="completed">Completed</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-slate-400 mb-1 block">Priority</label>
+                                <select id="filter-priority" class="w-full bg-slate-800/80 border border-slate-600 rounded px-3 py-1.5 text-sm text-white focus:ring-1 focus:ring-indigo-500 outline-none">
+                                    <option value="">All Priorities</option>
+                                    <option value="high">High</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="low">Low</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-medium text-slate-400 mb-1 block">Sort By</label>
+                                <div class="flex gap-2">
+                                    <select id="sort-by" class="flex-1 bg-slate-800/80 border border-slate-600 rounded px-3 py-1.5 text-sm text-white outline-none">
+                                        <option value="">Default (Priority/Date)</option>
+                                        <option value="due_date">Due Date</option>
+                                        <option value="created_at">Date Created</option>
+                                    </select>
+                                    <button id="sort-order-btn" class="bg-slate-700 hover:bg-slate-600 border border-slate-600 rounded px-3 py-1.5 text-slate-300" data-order="asc">
+                                        <i class="fas fa-sort-amount-up"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Task List Area -->
+                <div class="lg:col-span-3">
+                    
+                    <div class="glass-card rounded-2xl border border-slate-700/50 min-h-[500px] flex flex-col relative overflow-hidden">
+                        
+                        <!-- List Header -->
+                        <div class="px-6 py-4 border-b border-slate-700/50 flex justify-between items-center bg-slate-800/30">
+                            <h2 class="font-display font-medium text-lg">Your Tasks</h2>
+                            <button id="refresh-btn" class="text-slate-400 hover:text-white transition-colors" title="Refresh">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- Loading State (hidden by default) -->
+                        <div id="loading-state" class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm z-10 flex flex-col items-center justify-center hidden">
+                            <div class="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                            <p class="mt-4 text-slate-300 text-sm font-medium">Loading tasks...</p>
+                        </div>
+
+                        <!-- Empty State (hidden by default) -->
+                        <div id="empty-state" class="flex-1 flex flex-col items-center justify-center p-12 text-center hidden">
+                            <div class="w-24 h-24 mb-6 text-slate-600">
+                                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                                </svg>
+                            </div>
+                            <h3 class="text-xl font-display font-medium text-slate-300 mb-2">No tasks found</h3>
+                            <p class="text-slate-500 mb-6 max-w-md">You're all caught up! Enjoy your free time, or create a new task to stay productive.</p>
+                            <button onclick="document.getElementById('btn-new-task').click()" class="bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 px-4 py-2 rounded-lg font-medium transition-colors">
+                                Create a Task
+                            </button>
+                        </div>
+                        
+                        <!-- Task List -->
+                        <ul id="task-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+                            <!-- Tasks injected here via JS -->
+                        </ul>
+                        
+                        <!-- Pagination Footer -->
+                        <div class="px-6 py-4 border-t border-slate-700/50 bg-slate-800/30 flex justify-between items-center text-sm">
+                            <div class="text-slate-400">
+                                Showing <span id="page-info-current" class="font-medium text-slate-200">0</span> of <span id="page-info-total" class="font-medium text-slate-200">0</span> tasks
+                            </div>
+                            <div class="flex gap-2">
+                                <button id="btn-prev-page" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">Prev</button>
+                                <span id="page-number-display" class="px-3 py-1 bg-slate-800 rounded text-slate-300 font-medium border border-slate-600">1</span>
+                                <button id="btn-next-page" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">Next</button>
+                            </div>
+                        </div>
+
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
 
-<!-- Task Edit Modal -->
-<div class="modal fade" id="editTaskModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title">Edit Task</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close edit dialog"></button>
+    <!-- MODAL (Task Create/Edit) -->
+    <div id="task-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" id="modal-backdrop"></div>
+        
+        <!-- Modal Content -->
+        <div class="relative bg-[#1e293b] w-full max-w-md rounded-2xl shadow-2xl border border-slate-700 overflow-hidden transform scale-95 opacity-0 transition-all duration-300" id="modal-content">
+            
+            <div class="px-6 py-4 border-b border-slate-700 flex justify-between items-center bg-slate-800/50">
+                <h3 id="modal-title" class="font-display font-medium text-lg text-white">New Task</h3>
+                <button type="button" id="btn-close-modal" class="text-slate-400 hover:text-white">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
             </div>
-            <div class="modal-body">
-                <form id="edit-task-form">
-                    <input type="hidden" id="edit-task-id">
-                    <div class="mb-3">
-                        <label for="edit-task-title" class="form-label">Title</label>
-                        <input type="text" class="form-control" id="edit-task-title" required>
+            
+            <div class="p-6">
+                <form id="task-form" class="space-y-4">
+                    <input type="hidden" id="task-id">
+                    
+                    <div>
+                        <input id="task-title" type="text" placeholder="Task title..." required autofocus
+                            class="w-full bg-transparent border-none text-xl text-white placeholder-slate-500 focus:outline-none focus:ring-0 px-0">
                     </div>
-                    <div class="mb-3">
-                        <label for="edit-task-desc" class="form-label">Description</label>
-                        <textarea class="form-control" id="edit-task-desc" rows="3"></textarea>
+                    
+                    <div>
+                        <textarea id="task-desc" placeholder="Add details..." rows="3"
+                            class="w-full bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-sm text-slate-300 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 resize-none"></textarea>
                     </div>
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <label for="edit-task-priority" class="form-label">Priority</label>
-                            <select class="form-select" id="edit-task-priority">
-                                <option value="low">Low Priority</option>
-                                <option value="medium">Medium Priority</option>
-                                <option value="high">High Priority</option>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Priority</label>
+                            <select id="task-priority" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none focus:border-indigo-500">
+                                <option value="low">Low</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="high">High</option>
                             </select>
                         </div>
-                        <div class="col-md-6">
-                            <label for="edit-task-due-date" class="form-label">Due Date</label>
-                            <input type="date" class="form-control" id="edit-task-due-date">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Due Date</label>
+                            <input id="task-due-date" type="date"
+                                class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none focus:border-indigo-500">
                         </div>
                     </div>
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="edit-task-completed">
-                        <label class="form-check-label" for="edit-task-completed">Mark as completed</label>
+                    
+                    <!-- Only show status checkbox when editing -->
+                    <div id="modal-status-group" class="pt-2 hidden border-t border-slate-700/50">
+                        <label class="flex items-center gap-3 cursor-pointer group">
+                            <input type="checkbox" id="task-completed" class="checkbox-custom">
+                            <span class="text-sm text-slate-300 group-hover:text-white transition-colors">Mark as completed</span>
+                        </label>
+                    </div>
+                    
+                    <div class="pt-4 flex gap-3">
+                        <button type="button" id="btn-cancel-modal" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-medium py-2 rounded-lg border border-slate-600 transition-colors">Cancel</button>
+                        <button type="submit" class="flex-1 bg-indigo-500 hover:bg-indigo-400 text-white font-medium py-2 rounded-lg shadow-lg shadow-indigo-500/25 transition-colors">Save Task</button>
                     </div>
                 </form>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="save-edit-task">Save Changes</button>
-            </div>
         </div>
     </div>
-</div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-const BASE_URL = window.location.protocol === 'file:'
-    ? "http://127.0.0.1:5000"
-    : window.location.origin;
-let token = localStorage.getItem('jwt_token') || sessionStorage.getItem('jwt_token');
-let userEmail = localStorage.getItem('user_email') || sessionStorage.getItem('user_email');
-let allTasks = [];
-let editModal;
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
 
-function errorMessage(data, fallback) {
-    return data && data.error ? data.error : fallback;
-}
-
-function escapeHtml(value) {
-    const element = document.createElement('div');
-    element.textContent = value == null ? '' : String(value);
-    return element.innerHTML;
-}
-
-// Check if user is already logged in
-document.addEventListener('DOMContentLoaded', function() {
-    editModal = new bootstrap.Modal(document.getElementById('editTaskModal'));
-    
-    if (token) {
-        document.getElementById('auth-section').style.display = "none";
-        document.getElementById('tasks-section').style.display = "";
-        document.getElementById('user-email').textContent = userEmail || 'User';
-        loadTasks();
-    }
-    
-    // Set today's date as the minimum for due dates
-    const today = new Date().toISOString().split('T')[0];
-    document.getElementById('task-due-date').min = today;
-    document.getElementById('edit-task-due-date').min = today;
-});
-
-// Registration
-document.getElementById('register-form').onsubmit = async function(e) {
-    e.preventDefault();
-    const messageEl = document.getElementById('reg-message');
-    messageEl.className = 'mt-2 alert alert-info';
-    messageEl.textContent = 'Registering...';
-    
-    const email = document.getElementById('reg-email').value;
-    const password = document.getElementById('reg-password').value;
-    
-    try {
-        const res = await fetch(`${BASE_URL}/auth/register`, {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({email, password})
-        });
+    <script>
+        // API Configuration
+        const BASE_URL = window.location.protocol === 'file:' 
+            ? "http://127.0.0.1:5000" 
+            : window.location.origin;
         
-        const data = await res.json();
-        
-        if (res.ok) {
-            messageEl.className = 'mt-2 alert alert-success';
-            messageEl.textContent = data.message || 'Registration successful! You can now log in.';
-            document.getElementById('register-form').reset();
-        } else {
-            messageEl.className = 'mt-2 alert alert-danger';
-            messageEl.textContent = data.error || 'Registration failed. Please try again.';
-        }
-    } catch (error) {
-        messageEl.className = 'mt-2 alert alert-danger';
-        messageEl.textContent = 'Server error. Please try again later.';
-        console.error(error);
-    }
-};
-
-// Login
-document.getElementById('login-form').onsubmit = async function(e) {
-    e.preventDefault();
-    const messageEl = document.getElementById('login-message');
-    messageEl.className = 'mt-2 alert alert-info';
-    messageEl.textContent = 'Logging in...';
-    
-    const email = document.getElementById('login-email').value;
-    const password = document.getElementById('login-password').value;
-    const rememberMe = document.getElementById('remember-me').checked;
-    
-    try {
-        const res = await fetch(`${BASE_URL}/auth/login`, {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({email, password})
-        });
-        
-        const data = await res.json();
-        
-        if (data.access_token) {
-            token = data.access_token;
-            const storage = rememberMe ? localStorage : sessionStorage;
-            localStorage.removeItem('jwt_token');
-            localStorage.removeItem('user_email');
-            sessionStorage.removeItem('jwt_token');
-            sessionStorage.removeItem('user_email');
-            storage.setItem('jwt_token', token);
-            storage.setItem('user_email', email);
-            userEmail = email;
+        // State
+        const state = {
+            token: localStorage.getItem('access_token') || sessionStorage.getItem('access_token'),
+            refreshToken: localStorage.getItem('refresh_token') || sessionStorage.getItem('refresh_token'),
+            userEmail: localStorage.getItem('user_email') || sessionStorage.getItem('user_email'),
             
-            document.getElementById('auth-section').style.display = "none";
-            document.getElementById('tasks-section').style.display = "";
-            document.getElementById('user-email').textContent = email;
+            tasks: [],
+            totalTasks: 0,
+            page: 1,
+            perPage: 10, // Show 10 per page to demonstrate pagination
             
-            loadTasks();
-            
-        } else {
-            messageEl.className = 'mt-2 alert alert-danger';
-            messageEl.textContent = data.error || 'Login failed. Check your credentials.';
-        }
-    } catch (error) {
-        messageEl.className = 'mt-2 alert alert-danger';
-        messageEl.textContent = 'Server error. Please try again later.';
-        console.error(error);
-    }
-};
-
-// Add Task
-document.getElementById('task-form').onsubmit = async function(e) {
-    e.preventDefault();
-    const messageEl = document.getElementById('task-message');
-    
-    const title = document.getElementById('task-title').value;
-    const description = document.getElementById('task-desc').value;
-    const priority = document.getElementById('task-priority').value;
-    const dueDate = document.getElementById('task-due-date').value || null;
-    
-    try {
-        const res = await fetch(`${BASE_URL}/tasks/`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + token
+            filters: {
+                search: '',
+                status: '',
+                priority: ''
             },
-            body: JSON.stringify({
-                title, 
-                description, 
-                priority, 
-                due_date: dueDate,
-                completed: false
-            })
-        });
-        
-        const data = await res.json();
-        
-        if (res.ok) {
-            messageEl.className = 'mt-2 alert alert-success';
-            messageEl.textContent = 'Task added successfully!';
-            document.getElementById('task-form').reset();
+            sort: {
+                by: '',
+                order: 'asc'
+            }
+        };
+
+        // DOM Elements
+        const DOM = {
+            authSection: document.getElementById('auth-section'),
+            tasksSection: document.getElementById('tasks-section'),
+            tabLogin: document.getElementById('tab-login'),
+            tabRegister: document.getElementById('tab-register'),
+            loginView: document.getElementById('login-view'),
+            registerView: document.getElementById('register-view'),
+            taskList: document.getElementById('task-list'),
+            loadingState: document.getElementById('loading-state'),
+            emptyState: document.getElementById('empty-state'),
+            modal: document.getElementById('task-modal'),
+            modalContent: document.getElementById('modal-content'),
+            toastContainer: document.getElementById('toast-container')
+        };
+
+        // --- UTILITIES --- //
+
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
             
-            // Auto-dismiss success message
+            const colors = {
+                success: 'bg-emerald-500 text-white',
+                error: 'bg-rose-500 text-white',
+                info: 'bg-indigo-500 text-white'
+            };
+            
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-exclamation-circle',
+                info: 'fa-info-circle'
+            };
+
+            toast.className = `toast ${colors[type]} px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 font-medium text-sm`;
+            toast.innerHTML = `<i class="fas ${icons[type]} text-lg opacity-80"></i> <span>${message}</span>`;
+            
+            DOM.toastContainer.appendChild(toast);
+            
+            // Trigger animation
+            setTimeout(() => toast.classList.add('show'), 10);
+            
+            // Remove after 3s
             setTimeout(() => {
-                messageEl.textContent = '';
-                messageEl.className = 'mt-2';
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
             }, 3000);
-            
-            loadTasks();
-        } else {
-            messageEl.className = 'mt-2 alert alert-danger';
-            messageEl.textContent = errorMessage(data, 'Failed to add task.');
         }
-    } catch (error) {
-        messageEl.className = 'mt-2 alert alert-danger';
-        messageEl.textContent = 'Server error. Please try again later.';
-        console.error(error);
-    }
-};
 
-// Load Tasks
-async function loadTasks() {
-    try {
-        const res = await fetch(`${BASE_URL}/tasks/`, {
-            headers: {"Authorization": "Bearer " + token}
-        });
-        
-        if (!res.ok) {
-            const errorData = await res.json();
-            if (res.status === 401) {
-                // Token expired or invalid
-                logout();
-                return;
-            }
-            throw new Error(errorMessage(errorData, 'Failed to load tasks'));
+        function escapeHtml(unsafe) {
+            return (unsafe || '').toString()
+                 .replace(/&/g, "&amp;")
+                 .replace(/</g, "&lt;")
+                 .replace(/>/g, "&gt;")
+                 .replace(/"/g, "&quot;")
+                 .replace(/'/g, "&#039;");
         }
-        
-        const data = await res.json();
-        allTasks = Array.isArray(data) ? data : [];
-        
-        updateTaskStats();
-        renderTasks(allTasks);
-    } catch (error) {
-        console.error(error);
-        const errorItem = document.createElement('li');
-        errorItem.className = 'list-group-item text-danger';
-        errorItem.textContent = `Error loading tasks: ${error.message}`;
-        document.getElementById('task-list').replaceChildren(errorItem);
-    }
-}
 
-// Render Tasks
-function renderTasks(tasks) {
-    const taskList = document.getElementById('task-list');
-    const emptyTasks = document.getElementById('empty-tasks');
-    
-    taskList.innerHTML = "";
-    
-    if (tasks.length === 0) {
-        emptyTasks.classList.remove('d-none');
-        return;
-    }
-    
-    emptyTasks.classList.add('d-none');
-    
-    // Sort tasks: Incomplete high priority first, then by due date
-    tasks.sort((a, b) => {
-        // Completed tasks go to the bottom
-        if (a.completed !== b.completed) {
-            return a.completed ? 1 : -1;
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            // Ignore time component for pure dates
+            date.setMinutes(date.getMinutes() + date.getTimezoneOffset());
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
         }
         
-        // For incomplete tasks, sort by priority
-        if (!a.completed && !b.completed) {
-            const priorityOrder = { high: 0, medium: 1, low: 2 };
-            if (a.priority !== b.priority) {
-                return priorityOrder[a.priority] - priorityOrder[b.priority];
-            }
-            
-            // Then by due date (if available)
-            if (a.due_date && b.due_date) {
-                return new Date(a.due_date) - new Date(b.due_date);
-            }
-            
-            // Tasks with due dates come before those without
-            if (a.due_date && !b.due_date) return -1;
-            if (!a.due_date && b.due_date) return 1;
-        }
-        
-        // Otherwise sort by creation date/id
-        return a.id - b.id;
-    });
-    
-    tasks.forEach(task => {
-        const li = document.createElement('li');
-        li.className = `list-group-item task-item priority-${task.priority} d-flex justify-content-between align-items-center`;
-        if (task.completed) {
-            li.classList.add('completed');
-        }
-        
-        // Check if task is due soon (within 2 days) or overdue
-        let dueDateHTML = '';
-        if (task.due_date) {
-            const dueDate = new Date(task.due_date);
+        function isOverdue(dateStr) {
+            if (!dateStr) return false;
+            const due = new Date(dateStr);
+            due.setMinutes(due.getMinutes() + due.getTimezoneOffset());
             const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            
-            const diffTime = dueDate - today;
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-            
-            let dueDateClass = '';
-            if (diffDays < 0) {
-                dueDateClass = 'due-date-warning';
-            } else if (diffDays <= 2) {
-                dueDateClass = 'text-warning';
-            }
-            
-            dueDateHTML = `<small class="${dueDateClass}">
-                <i class="far fa-calendar-alt"></i> 
-                ${dueDate.toLocaleDateString()} 
-                ${diffDays < 0 ? '(Overdue)' : diffDays === 0 ? '(Today)' : ''}
-            </small>`;
+            today.setHours(0,0,0,0);
+            return due < today;
         }
-        
-        // Priority icon
-        const priorityIcon = {
-            high: '<i class="fas fa-exclamation-circle text-danger"></i>',
-            medium: '<i class="fas fa-circle text-warning"></i>',
-            low: '<i class="fas fa-circle text-info"></i>'
-        }[task.priority] || '';
-        
-        li.innerHTML = `
-            <div class="form-check">
-                <input class="form-check-input task-checkbox" type="checkbox" 
-                    data-id="${task.id}" id="task-${task.id}" 
-                    ${task.completed ? 'checked' : ''}>
-                <label class="form-check-label" for="task-${task.id}">
-                    <div class="d-flex align-items-center">
-                        ${priorityIcon}
-                        <span class="ms-2">${escapeHtml(task.title)}</span>
-                    </div>
-                    ${task.description ? '<small class="text-muted d-block">' + escapeHtml(task.description) + '</small>' : ''}
-                    ${dueDateHTML}
-                </label>
-            </div>
-            <div class="task-actions">
-                <button class="btn btn-sm btn-outline-primary edit-task" data-id="${task.id}">
-                    <i class="fas fa-edit" aria-hidden="true"></i><span class="visually-hidden">Edit task</span>
-                </button>
-                <button class="btn btn-sm btn-outline-danger delete-task" data-id="${task.id}">
-                    <i class="fas fa-trash" aria-hidden="true"></i><span class="visually-hidden">Delete task</span>
-                </button>
-            </div>
-        `;
-        
-        taskList.appendChild(li);
-    });
-    
-    // Add event listeners for task actions
-    addTaskEventListeners();
-}
 
-// Add event listeners to task items
-function addTaskEventListeners() {
-    // Task completion toggle
-    document.querySelectorAll('.task-checkbox').forEach(checkbox => {
-        checkbox.addEventListener('change', async function() {
-            const taskId = this.dataset.id;
-            const completed = this.checked;
+        // --- API HELPERS --- //
+
+        async function fetchAPI(endpoint, options = {}) {
+            const headers = {
+                'Content-Type': 'application/json',
+                ...options.headers
+            };
+            
+            if (state.token) {
+                headers['Authorization'] = `Bearer ${state.token}`;
+            }
             
             try {
-                const res = await fetch(`${BASE_URL}/tasks/${taskId}`, {
-                    method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "Authorization": "Bearer " + token
-                    },
-                    body: JSON.stringify({ completed })
-                });
-                if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    throw new Error(errorMessage(data, 'Could not update task'));
+                let response = await fetch(`${BASE_URL}${endpoint}`, { ...options, headers });
+                
+                // Handle token expiration (401) by attempting refresh
+                if (response.status === 401 && state.refreshToken && !options._isRetry && endpoint !== '/auth/login' && endpoint !== '/auth/refresh') {
+                    const refreshed = await attemptTokenRefresh();
+                    if (refreshed) {
+                        // Retry original request with new token
+                        headers['Authorization'] = `Bearer ${state.token}`;
+                        return fetchAPI(endpoint, { ...options, headers, _isRetry: true });
+                    } else {
+                        // Refresh failed, force logout
+                        handleLogout(false); // Don't call API to logout, just clear state
+                        throw new Error("Session expired. Please log in again.");
+                    }
                 }
                 
-                // Update local task data
-                const task = allTasks.find(t => t.id == taskId);
-                if (task) {
-                    task.completed = completed;
+                const data = await response.json().catch(() => ({}));
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'API Request Failed');
                 }
                 
-                // Update UI
-                const taskItem = this.closest('.task-item');
-                if (completed) {
-                    taskItem.classList.add('completed');
-                } else {
-                    taskItem.classList.remove('completed');
-                }
-                
-                updateTaskStats();
+                return data;
             } catch (error) {
-                console.error('Error updating task status:', error);
-                this.checked = !completed;
-                alert(error.message);
+                if (error.message === 'Failed to fetch') {
+                    throw new Error('Server is unreachable. Is the backend running?');
+                }
+                throw error;
             }
-        });
-    });
-    
-    // Edit task button
-    document.querySelectorAll('.edit-task').forEach(button => {
-        button.addEventListener('click', function() {
-            const taskId = this.dataset.id;
-            const task = allTasks.find(t => t.id == taskId);
+        }
+
+        async function attemptTokenRefresh() {
+            try {
+                const response = await fetch(`${BASE_URL}/auth/refresh`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${state.refreshToken}` }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    state.token = data.access_token;
+                    // Keep token in whatever storage they used initially
+                    if (localStorage.getItem('access_token')) {
+                        localStorage.setItem('access_token', state.token);
+                    } else {
+                        sessionStorage.setItem('access_token', state.token);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // --- AUTH LOGIC --- //
+
+        function initAuth() {
+            if (state.token) {
+                showTasksView();
+            }
             
-            if (task) {
-                document.getElementById('edit-task-id').value = task.id;
-                document.getElementById('edit-task-title').value = task.title;
-                document.getElementById('edit-task-desc').value = task.description || '';
-                document.getElementById('edit-task-priority').value = task.priority;
-                document.getElementById('edit-task-due-date').value = task.due_date || '';
-                document.getElementById('edit-task-completed').checked = task.completed;
-                
-                editModal.show();
-            }
-        });
-    });
-    
-    // Delete task button
-    document.querySelectorAll('.delete-task').forEach(button => {
-        button.addEventListener('click', async function() {
-            if (confirm('Are you sure you want to delete this task?')) {
-                const taskId = this.dataset.id;
-                
+            // Tab switching
+            DOM.tabLogin.addEventListener('click', () => {
+                DOM.loginView.classList.remove('hidden');
+                DOM.registerView.classList.add('hidden');
+                DOM.tabLogin.className = "flex-1 py-2 text-center rounded-md text-sm font-medium transition-colors bg-indigo-500/20 text-indigo-300 shadow-sm";
+                DOM.tabRegister.className = "flex-1 py-2 text-center rounded-md text-sm font-medium transition-colors text-slate-400 hover:text-slate-200";
+            });
+            
+            DOM.tabRegister.addEventListener('click', () => {
+                DOM.registerView.classList.remove('hidden');
+                DOM.loginView.classList.add('hidden');
+                DOM.tabRegister.className = "flex-1 py-2 text-center rounded-md text-sm font-medium transition-colors bg-indigo-500/20 text-indigo-300 shadow-sm";
+                DOM.tabLogin.className = "flex-1 py-2 text-center rounded-md text-sm font-medium transition-colors text-slate-400 hover:text-slate-200";
+            });
+
+            // Login submit
+            document.getElementById('login-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = e.target.querySelector('button[type="submit"]');
+                const originalText = btn.textContent;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                btn.disabled = true;
+
                 try {
-                    const res = await fetch(`${BASE_URL}/tasks/${taskId}`, {
-                        method: "DELETE",
-                        headers: { "Authorization": "Bearer " + token }
+                    const email = document.getElementById('login-email').value;
+                    const password = document.getElementById('login-password').value;
+                    
+                    const data = await fetchAPI('/auth/login', {
+                        method: 'POST',
+                        body: JSON.stringify({ email, password })
                     });
                     
-                    if (res.ok) {
-                        // Remove from local array
-                        allTasks = allTasks.filter(t => t.id != taskId);
-                        // Remove from DOM
-                        this.closest('.task-item').remove();
-                        updateTaskStats();
-                        
-                        // Show empty message if no tasks left
-                        if (allTasks.length === 0) {
-                            document.getElementById('empty-tasks').classList.remove('d-none');
-                        }
-                    } else {
-                        alert('Failed to delete task');
-                    }
-                } catch (error) {
-                    console.error('Error deleting task:', error);
-                    alert('Error deleting task');
+                    state.token = data.access_token;
+                    state.refreshToken = data.refresh_token;
+                    state.userEmail = email;
+                    
+                    localStorage.setItem('access_token', state.token);
+                    localStorage.setItem('refresh_token', state.refreshToken);
+                    localStorage.setItem('user_email', state.userEmail);
+                    
+                    showToast('Welcome back!', 'success');
+                    showTasksView();
+                } catch (err) {
+                    showToast(err.message, 'error');
+                } finally {
+                    btn.textContent = originalText;
+                    btn.disabled = false;
                 }
-            }
-        });
-    });
-}
+            });
 
-// Save edited task
-document.getElementById('save-edit-task').addEventListener('click', async function() {
-    const taskId = document.getElementById('edit-task-id').value;
-    const title = document.getElementById('edit-task-title').value;
-    const description = document.getElementById('edit-task-desc').value;
-    const priority = document.getElementById('edit-task-priority').value;
-    const dueDate = document.getElementById('edit-task-due-date').value || null;
-    const completed = document.getElementById('edit-task-completed').checked;
-    
-    try {
-        const res = await fetch(`${BASE_URL}/tasks/${taskId}`, {
-            method: "PUT",
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + token
-            },
-            body: JSON.stringify({
-                title,
-                description,
-                priority,
-                due_date: dueDate,
-                completed
-            })
-        });
-        
-        if (res.ok) {
-            // Update local data
-            const task = allTasks.find(t => t.id == taskId);
-            if (task) {
-                task.title = title;
-                task.description = description;
-                task.priority = priority;
-                task.due_date = dueDate;
-                task.completed = completed;
+            // Register submit
+            document.getElementById('register-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = e.target.querySelector('button[type="submit"]');
+                const originalText = btn.textContent;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                btn.disabled = true;
+
+                try {
+                    const email = document.getElementById('reg-email').value;
+                    const password = document.getElementById('reg-password').value;
+                    
+                    const data = await fetchAPI('/auth/register', {
+                        method: 'POST',
+                        body: JSON.stringify({ email, password })
+                    });
+                    
+                    showToast('Account created! Please log in.', 'success');
+                    document.getElementById('register-form').reset();
+                    DOM.tabLogin.click();
+                    
+                    // Pre-fill email
+                    document.getElementById('login-email').value = email;
+                    document.getElementById('login-password').focus();
+                } catch (err) {
+                    showToast(err.message, 'error');
+                } finally {
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                }
+            });
+            
+            // Logout
+            document.getElementById('logout-btn').addEventListener('click', () => handleLogout());
+        }
+
+        function handleLogout(showMsg = true) {
+            localStorage.clear();
+            sessionStorage.clear();
+            state.token = null;
+            state.refreshToken = null;
+            state.tasks = [];
+            
+            DOM.tasksSection.classList.add('hidden');
+            DOM.authSection.classList.remove('hidden');
+            document.getElementById('login-form').reset();
+            
+            if (showMsg) showToast('Logged out successfully', 'info');
+        }
+
+        function showTasksView() {
+            DOM.authSection.classList.add('hidden');
+            DOM.tasksSection.classList.remove('hidden');
+            document.getElementById('user-email').textContent = state.userEmail;
+            
+            // Set min date for task due dates to today
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('task-due-date').min = today;
+            
+            initTasks();
+            loadTasks();
+        }
+
+        // --- TASK LOGIC --- //
+
+        function buildQueryString() {
+            const params = new URLSearchParams({
+                page: state.page,
+                per_page: state.perPage
+            });
+            
+            if (state.filters.search) params.append('search', state.filters.search);
+            if (state.filters.status) params.append('status', state.filters.status);
+            if (state.filters.priority) params.append('priority', state.filters.priority);
+            if (state.sort.by) {
+                params.append('sort_by', state.sort.by);
+                params.append('sort_order', state.sort.order);
             }
             
-            // Close modal and refresh task list
-            editModal.hide();
-            renderTasks(allTasks);
-            updateTaskStats();
-        } else {
-            alert('Failed to update task');
+            return `?${params.toString()}`;
         }
-    } catch (error) {
-        console.error('Error updating task:', error);
-        alert('Error updating task');
-    }
-});
 
-// Update task statistics
-function updateTaskStats() {
-    const total = allTasks.length;
-    const completed = allTasks.filter(t => t.completed).length;
-    const pending = total - completed;
-    const high = allTasks.filter(t => t.priority === 'high' && !t.completed).length;
-    
-    document.getElementById('task-stats').textContent = 
-        `${total} tasks total • ${completed} completed • ${pending} pending • ${high} high priority`;
-}
+        async function loadTasks(silent = false) {
+            if (!silent) DOM.loadingState.classList.remove('hidden');
+            
+            try {
+                const data = await fetchAPI(`/tasks/${buildQueryString()}`);
+                
+                state.tasks = data.tasks;
+                state.totalTasks = data.total;
+                
+                renderTasks();
+                updateStats();
+                updatePagination();
+            } catch (err) {
+                if(err.message.includes('expired')) return; // Handled by fetchAPI
+                showToast(err.message, 'error');
+            } finally {
+                if (!silent) DOM.loadingState.classList.add('hidden');
+            }
+        }
 
-// Search functionality
-document.getElementById('search-btn').addEventListener('click', function() {
-    filterTasks();
-});
+        function renderTasks() {
+            DOM.taskList.innerHTML = '';
+            
+            if (state.tasks.length === 0) {
+                DOM.emptyState.classList.remove('hidden');
+                DOM.taskList.classList.add('hidden');
+                return;
+            }
+            
+            DOM.emptyState.classList.add('hidden');
+            DOM.taskList.classList.remove('hidden');
+            
+            const priorityColors = {
+                high: 'text-rose-500 border-rose-500/50 bg-rose-500/10',
+                medium: 'text-amber-500 border-amber-500/50 bg-amber-500/10',
+                low: 'text-sky-500 border-sky-500/50 bg-sky-500/10'
+            };
+            
+            state.tasks.forEach(task => {
+                const isChecked = task.completed ? 'checked' : '';
+                const opacityClass = task.completed ? 'opacity-50 grayscale' : '';
+                const prioStyle = priorityColors[task.priority] || priorityColors.medium;
+                const overdueStyle = (!task.completed && isOverdue(task.due_date)) ? 'text-rose-400 font-medium' : 'text-slate-400';
+                
+                const li = document.createElement('li');
+                li.className = `task-item group glass-card rounded-xl p-4 border ${task.completed ? 'border-slate-700/50' : 'border-slate-600/50'} ${opacityClass}`;
+                
+                li.innerHTML = `
+                    <div class="flex items-start gap-4">
+                        <div class="pt-1">
+                            <input type="checkbox" class="checkbox-custom cursor-pointer" data-id="${task.id}" ${isChecked}>
+                        </div>
+                        <div class="flex-1 min-w-0 cursor-pointer text-container" data-id="${task.id}">
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${prioStyle}">
+                                    ${task.priority}
+                                </span>
+                                <h4 class="text-base font-semibold text-slate-200 truncate ${task.completed ? 'line-through decoration-slate-500' : ''}">
+                                    ${escapeHtml(task.title)}
+                                </h4>
+                            </div>
+                            ${task.description ? `<p class="text-sm text-slate-400 line-clamp-2 mt-1 mb-2">${escapeHtml(task.description)}</p>` : ''}
+                            
+                            <div class="flex items-center text-xs mt-2 gap-4">
+                                ${task.due_date ? `
+                                <div class="flex items-center gap-1 ${overdueStyle}">
+                                    <i class="far fa-calendar-alt"></i>
+                                    <span>${formatDate(task.due_date)} ${(!task.completed && isOverdue(task.due_date)) ? '(Overdue)' : ''}</span>
+                                </div>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button class="btn-edit text-slate-400 hover:text-indigo-400 p-2 rounded-lg hover:bg-indigo-500/10 transition-colors" data-id="${task.id}" title="Edit Task">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn-delete text-slate-400 hover:text-rose-400 p-2 rounded-lg hover:bg-rose-500/10 transition-colors" data-id="${task.id}" title="Delete Task">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                DOM.taskList.appendChild(li);
+            });
+            
+            attachTaskListeners();
+        }
 
-document.getElementById('task-search').addEventListener('input', function() {
-    filterTasks();
-});
+        function attachTaskListeners() {
+            // Checkbox toggle
+            document.querySelectorAll('.checkbox-custom').forEach(cb => {
+                cb.addEventListener('change', async (e) => {
+                    const taskId = e.target.dataset.id;
+                    const completed = e.target.checked;
+                    const li = e.target.closest('li');
+                    
+                    // Optimistic UI update
+                    if (completed) {
+                        li.classList.add('opacity-50', 'grayscale');
+                        li.querySelector('h4').classList.add('line-through', 'decoration-slate-500');
+                    } else {
+                        li.classList.remove('opacity-50', 'grayscale');
+                        li.querySelector('h4').classList.remove('line-through', 'decoration-slate-500');
+                    }
+                    
+                    try {
+                        await fetchAPI(`/tasks/${taskId}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ completed })
+                        });
+                        // Don't fully reload immediately to avoid jarring jumps, just update stats
+                        // A silent reload happens to ensure sync, but without loader
+                        loadTasks(true);
+                    } catch (err) {
+                        e.target.checked = !completed; // Revert
+                        showToast(err.message, 'error');
+                        loadTasks(true); // Sync state
+                    }
+                });
+            });
+            
+            // Delete button
+            document.querySelectorAll('.btn-delete').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    if (!confirm('Delete this task?')) return;
+                    
+                    const taskId = e.currentTarget.dataset.id;
+                    const li = e.currentTarget.closest('li');
+                    
+                    li.style.transform = 'scale(0.95)';
+                    li.style.opacity = '0';
+                    
+                    try {
+                        await fetchAPI(`/tasks/${taskId}`, { method: 'DELETE' });
+                        showToast('Task deleted');
+                        
+                        // If we deleted the last item on the page and it's not page 1, go back a page
+                        if (state.tasks.length === 1 && state.page > 1) {
+                            state.page--;
+                        }
+                        loadTasks();
+                    } catch (err) {
+                        li.style.transform = '';
+                        li.style.opacity = '';
+                        showToast(err.message, 'error');
+                    }
+                });
+            });
+            
+            // Edit button & Row click
+            const openEdit = (e) => {
+                const taskId = e.currentTarget.dataset.id;
+                const task = state.tasks.find(t => t.id == taskId);
+                if (task) openModal(task);
+            };
+            
+            document.querySelectorAll('.btn-edit').forEach(btn => btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openEdit(e);
+            }));
+            
+            document.querySelectorAll('.text-container').forEach(container => container.addEventListener('click', openEdit));
+        }
 
-// Priority and status filters
-document.getElementById('filter-priority').addEventListener('change', function() {
-    filterTasks();
-});
+        // --- STATS & PAGINATION --- //
+        
+        async function updateStats() {
+            // We need overall stats, but our /tasks/ returns paginated data.
+            // For true overall stats we'd need a separate /tasks/stats endpoint.
+            // As a graceful fallback for this UI, we calculate stats based on the *current filter* total count,
+            // or if no filters, we approximate or fetch a quick unbounded summary if we really need it.
+            // For now, we will just display the total tasks returned in the paginated envelope envelope as the main stat.
+            
+            document.getElementById('stat-pending').textContent = state.totalTasks;
+            
+            // To properly animate the ring, we need to know completed vs total.
+            // Since we don't have a stats endpoint, let's just make a silent call to get raw counts if we are on page 1 without filters.
+            // (In a real app, you'd add a GET /tasks/stats endpoint)
+            
+            try {
+                // Quick hack to get true stats: fetch all minimal tasks silently
+                const data = await fetchAPI('/tasks/?per_page=1000');
+                const all = data.tasks;
+                const total = all.length;
+                const completed = all.filter(t => t.completed).length;
+                const pending = total - completed;
+                const high = all.filter(t => t.priority === 'high' && !t.completed).length;
+                
+                document.getElementById('stat-completed-text').textContent = `${completed} of ${total}`;
+                document.getElementById('stat-pending').textContent = pending;
+                document.getElementById('stat-high').textContent = high;
+                
+                const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+                document.getElementById('stat-percent').textContent = `${percent}%`;
+                
+                // Animate SVG ring (dasharray is 175)
+                const offset = 175 - (175 * percent / 100);
+                document.getElementById('stat-ring').style.strokeDashoffset = offset;
+                
+            } catch (e) {
+                // Ignore error, keep existing UI
+            }
+        }
 
-document.getElementById('filter-status').addEventListener('change', function() {
-    filterTasks(); 
-});
+        function updatePagination() {
+            const totalPages = Math.ceil(state.totalTasks / state.perPage) || 1;
+            
+            const start = state.totalTasks === 0 ? 0 : ((state.page - 1) * state.perPage) + 1;
+            const end = Math.min(state.page * state.perPage, state.totalTasks);
+            
+            document.getElementById('page-info-current').textContent = `${start}-${end}`;
+            document.getElementById('page-info-total').textContent = state.totalTasks;
+            document.getElementById('page-number-display').textContent = state.page;
+            
+            const btnPrev = document.getElementById('btn-prev-page');
+            const btnNext = document.getElementById('btn-next-page');
+            
+            btnPrev.disabled = state.page <= 1;
+            btnNext.disabled = state.page >= totalPages;
+        }
 
-// Filter tasks based on search and filters
-function filterTasks() {
-    const searchQuery = document.getElementById('task-search').value.toLowerCase();
-    const priorityFilter = document.getElementById('filter-priority').value;
-    const statusFilter = document.getElementById('filter-status').value;
-    
-    let filteredTasks = allTasks;
-    
-    // Apply search
-    if (searchQuery) {
-        filteredTasks = filteredTasks.filter(task => 
-            task.title.toLowerCase().includes(searchQuery) || 
-            (task.description && task.description.toLowerCase().includes(searchQuery))
-        );
-    }
-    
-    // Apply priority filter
-    if (priorityFilter !== 'all') {
-        filteredTasks = filteredTasks.filter(task => task.priority === priorityFilter);
-    }
-    
-    // Apply status filter
-    if (statusFilter !== 'all') {
-        const isCompleted = statusFilter === 'completed';
-        filteredTasks = filteredTasks.filter(task => task.completed === isCompleted);
-    }
-    
-    renderTasks(filteredTasks);
-}
+        // --- FILTERS & BINDINGS --- //
+        
+        function initTasks() {
+            // New task
+            document.getElementById('btn-new-task').addEventListener('click', () => openModal());
+            
+            // Keyboard shortcut for new task ('n')
+            document.addEventListener('keydown', (e) => {
+                if (e.key.toLowerCase() === 'n' && !DOM.tasksSection.classList.contains('hidden') && DOM.modal.classList.contains('hidden')) {
+                    // Make sure we're not inside an input
+                    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+                    e.preventDefault();
+                    openModal();
+                }
+            });
 
-// Refresh button
-document.getElementById('refresh-btn').addEventListener('click', function() {
-    this.classList.add('fa-spin');
-    loadTasks().finally(() => {
-        setTimeout(() => this.classList.remove('fa-spin'), 500);
-    });
-});
+            // Refresh
+            document.getElementById('refresh-btn').addEventListener('click', () => {
+                const icon = document.querySelector('#refresh-btn i');
+                icon.classList.add('fa-spin');
+                loadTasks().finally(() => setTimeout(() => icon.classList.remove('fa-spin'), 500));
+            });
 
-// Logout handler
-document.getElementById('logout-btn').onclick = logout;
+            // Filters
+            let searchTimeout;
+            document.getElementById('filter-search').addEventListener('input', (e) => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    state.filters.search = e.target.value;
+                    state.page = 1;
+                    loadTasks();
+                }, 300);
+            });
+            
+            document.getElementById('filter-status').addEventListener('change', (e) => {
+                state.filters.status = e.target.value;
+                state.page = 1;
+                loadTasks();
+            });
+            
+            document.getElementById('filter-priority').addEventListener('change', (e) => {
+                state.filters.priority = e.target.value;
+                state.page = 1;
+                loadTasks();
+            });
+            
+            // Sorting
+            document.getElementById('sort-by').addEventListener('change', (e) => {
+                state.sort.by = e.target.value;
+                loadTasks();
+            });
+            
+            document.getElementById('sort-order-btn').addEventListener('click', (e) => {
+                const btn = e.currentTarget;
+                const current = btn.dataset.order;
+                const next = current === 'asc' ? 'desc' : 'asc';
+                btn.dataset.order = next;
+                state.sort.order = next;
+                
+                const icon = btn.querySelector('i');
+                icon.className = next === 'asc' ? 'fas fa-sort-amount-up' : 'fas fa-sort-amount-down';
+                
+                if (state.sort.by) {
+                    loadTasks();
+                }
+            });
+            
+            // Clear Filters
+            document.getElementById('clear-filters').addEventListener('click', () => {
+                state.filters = { search: '', status: '', priority: '' };
+                state.sort = { by: '', order: 'asc' };
+                state.page = 1;
+                
+                document.getElementById('filter-search').value = '';
+                document.getElementById('filter-status').value = '';
+                document.getElementById('filter-priority').value = '';
+                document.getElementById('sort-by').value = '';
+                
+                const orderBtn = document.getElementById('sort-order-btn');
+                orderBtn.dataset.order = 'asc';
+                orderBtn.querySelector('i').className = 'fas fa-sort-amount-up';
+                
+                loadTasks();
+            });
+            
+            // Pagination
+            document.getElementById('btn-prev-page').addEventListener('click', () => {
+                if (state.page > 1) {
+                    state.page--;
+                    loadTasks();
+                }
+            });
+            
+            document.getElementById('btn-next-page').addEventListener('click', () => {
+                const totalPages = Math.ceil(state.totalTasks / state.perPage);
+                if (state.page < totalPages) {
+                    state.page++;
+                    loadTasks();
+                }
+            });
+            
+            // Modal setup
+            document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+            document.getElementById('btn-cancel-modal').addEventListener('click', closeModal);
+            document.getElementById('modal-backdrop').addEventListener('click', closeModal);
+            
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !DOM.modal.classList.contains('hidden')) {
+                    closeModal();
+                }
+            });
+            
+            document.getElementById('task-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = e.target.querySelector('button[type="submit"]');
+                const originalText = btn.textContent;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                btn.disabled = true;
+                
+                const id = document.getElementById('task-id').value;
+                const payload = {
+                    title: document.getElementById('task-title').value,
+                    description: document.getElementById('task-desc').value,
+                    priority: document.getElementById('task-priority').value,
+                };
+                
+                const due = document.getElementById('task-due-date').value;
+                if (due) payload.due_date = due;
+                else payload.due_date = null; // Clear if empty
+                
+                if (id) {
+                    payload.completed = document.getElementById('task-completed').checked;
+                }
+                
+                try {
+                    const endpoint = id ? `/tasks/${id}` : '/tasks/';
+                    const method = id ? 'PUT' : 'POST';
+                    
+                    await fetchAPI(endpoint, {
+                        method,
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    showToast(id ? 'Task updated' : 'Task created', 'success');
+                    closeModal();
+                    loadTasks();
+                } catch (err) {
+                    showToast(err.message, 'error');
+                } finally {
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                }
+            });
+        }
 
-function logout() {
-    localStorage.removeItem('jwt_token');
-    localStorage.removeItem('user_email');
-    sessionStorage.removeItem('jwt_token');
-    sessionStorage.removeItem('user_email');
-    token = null;
-    userEmail = null;
-    document.getElementById('auth-section').style.display = "";
-    document.getElementById('tasks-section').style.display = "none";
-    document.getElementById('login-form').reset();
-    document.getElementById('login-message').textContent = '';
-    document.getElementById('login-message').className = 'mt-2';
-}
-</script>
+        // --- MODAL HELPERS --- //
+
+        function openModal(task = null) {
+            const form = document.getElementById('task-form');
+            form.reset();
+            
+            if (task) {
+                document.getElementById('modal-title').textContent = 'Edit Task';
+                document.getElementById('task-id').value = task.id;
+                document.getElementById('task-title').value = task.title;
+                document.getElementById('task-desc').value = task.description || '';
+                document.getElementById('task-priority').value = task.priority;
+                
+                // Date input requires YYYY-MM-DD
+                if (task.due_date) {
+                    // Extract just the date part if it's ISO datetime
+                    document.getElementById('task-due-date').value = task.due_date.split('T')[0];
+                }
+                
+                document.getElementById('task-completed').checked = task.completed;
+                document.getElementById('modal-status-group').classList.remove('hidden');
+            } else {
+                document.getElementById('modal-title').textContent = 'New Task';
+                document.getElementById('task-id').value = '';
+                document.getElementById('modal-status-group').classList.add('hidden');
+            }
+            
+            // Show modal with animation
+            DOM.modal.classList.remove('hidden');
+            // Small delay to allow display:block to apply before animating opacity/transform
+            setTimeout(() => {
+                DOM.modalContent.classList.remove('scale-95', 'opacity-0');
+                DOM.modalContent.classList.add('scale-100', 'opacity-100');
+            }, 10);
+            
+            // Focus title
+            setTimeout(() => document.getElementById('task-title').focus(), 100);
+        }
+
+        function closeModal() {
+            // Animate out
+            DOM.modalContent.classList.remove('scale-100', 'opacity-100');
+            DOM.modalContent.classList.add('scale-95', 'opacity-0');
+            
+            // Hide after animation completes
+            setTimeout(() => {
+                DOM.modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // Boot
+        document.addEventListener('DOMContentLoaded', initAuth);
+
+    </script>
 </body>
 </html>
