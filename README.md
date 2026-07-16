@@ -52,3 +52,4 @@ The test suite uses a temporary SQLite database and does not touch the local dat
 
 Set a stable, randomly generated `JWT_SECRET_KEY` in every deployed environment. Keep `.env` and local database files out of version control. Configure `CORS_ORIGINS` only when the frontend is hosted separately.
 # task_manager
+# task_manager
