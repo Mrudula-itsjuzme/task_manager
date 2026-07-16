@@ -1,14 +1,16 @@
+import logging
 import os
 import secrets
 from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_migrate import Migrate
 from dotenv import load_dotenv
 
+from errors import APIError, register_error_handlers
 from extensions import db
 from routes.auth import auth_bp
 from routes.task import task_bp
@@ -42,10 +44,13 @@ def create_app(test_config=None):
         app.config["CORS_ORIGINS"] = _origins(app.config.get("CORS_ORIGINS"))
 
     os.makedirs(app.instance_path, exist_ok=True)
+
+    # ── Extensions ────────────────────────────────────────────────────
     db.init_app(app)
     JWTManager(app)
     Migrate(app, db, directory="migrations")
 
+    # ── CORS ──────────────────────────────────────────────────────────
     if app.config["CORS_ORIGINS"]:
         CORS(
             app,
@@ -55,9 +60,39 @@ def create_app(test_config=None):
             },
         )
 
+    # ── Error handlers ────────────────────────────────────────────────
+    register_error_handlers(app)
+
+    # Catch APIError raised inside route handlers and return JSON.
+    # (The errorhandler in errors.py handles it, but this ensures the
+    #  blueprint-level propagation works smoothly as well.)
+
+    # ── Request logging ───────────────────────────────────────────────
+    if not app.testing:
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s  %(levelname)-8s  %(message)s",
+        )
+
+    @app.before_request
+    def log_request():
+        if not app.testing:
+            app.logger.info("%s %s", request.method, request.path)
+
+    # ── Security headers ──────────────────────────────────────────────
+    @app.after_request
+    def add_security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        return response
+
+    # ── Blueprints ────────────────────────────────────────────────────
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(task_bp, url_prefix="/tasks")
 
+    # ── Top-level routes ──────────────────────────────────────────────
     @app.get("/")
     def home():
         return send_from_directory(app.root_path, "index.html")
