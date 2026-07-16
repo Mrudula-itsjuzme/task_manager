@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Environment and local configuration
+.env
+.claude/
+.agents/
+.codex/
+
+# Local databases and runtime files
+instance/*.db
+instance/*.sqlite
+instance/*.sqlite3
+
+# OS/editor files
+.DS_Store
+.idea/
+.vscode/
